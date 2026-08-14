@@ -214,9 +214,11 @@ namespace WPZ0325.EasyImageViewer
             _mapBodySprite = Sprite.Create(texture, new Rect(0.0f, 0.0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
             _mapBody.sprite = _mapBodySprite;
 
-            ResetView();
-            _scrollRect.normalizedPosition = new Vector2(0.5f, 0.5f);
+            // 先激活再操作：确保布局与滚动状态基于当前图片，
+            // content 位置直接置零居中（锚点中心对齐，与 ScrollRect 缓存 bounds 无关）
             gameObject.SetActive(true);
+            _scrollRect.content.anchoredPosition = Vector2.zero;
+            ResetView();
         }
 
         #endregion

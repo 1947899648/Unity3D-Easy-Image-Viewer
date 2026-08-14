@@ -36,6 +36,14 @@ namespace WPZ0325.EasyImageViewer
         [Tooltip("关闭按钮")]
         [SerializeField] Button _buttonClose;
 
+        [Header("小地图导航（请手动拖拽）")]
+        [Tooltip("小地图整图显示组件（Image map all）")]
+        [SerializeField] RawImage _mapAll;
+        [Tooltip("小地图可视区域指示框（Image map show）")]
+        [SerializeField] RawImage _mapShow;
+        [Tooltip("查看器滚动视图")]
+        [SerializeField] ScrollRect _scrollRect;
+
         #endregion
 
         #region 静态实例
@@ -140,6 +148,9 @@ namespace WPZ0325.EasyImageViewer
             if (_buttonFlipV == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _buttonFlipV（垂直翻转按钮）"); return false; }
             if (_buttonReset == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _buttonReset（恢复初始状态按钮）"); return false; }
             if (_buttonClose == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _buttonClose（关闭按钮）"); return false; }
+            if (_mapAll == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _mapAll（小地图整图显示组件）"); return false; }
+            if (_mapShow == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _mapShow（小地图可视区域指示框）"); return false; }
+            if (_scrollRect == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _scrollRect（查看器滚动视图）"); return false; }
             return true;
         }
 
@@ -155,6 +166,7 @@ namespace WPZ0325.EasyImageViewer
             _buttonFlipV.onClick.AddListener(FlipVertical);
             _buttonReset.onClick.AddListener(ResetView);
             _buttonClose.onClick.AddListener(Close);
+            _scrollRect.onValueChanged.AddListener(OnScrollValueChanged);
         }
 
         #endregion
@@ -177,11 +189,18 @@ namespace WPZ0325.EasyImageViewer
                 Debug.LogError("[EasyImageViewer] _rawImage 未绑定，无法打开查看器");
                 return;
             }
+            if (_mapAll == null)
+            {
+                Debug.LogError("[EasyImageViewer] _mapAll 未绑定，无法打开查看器");
+                return;
+            }
 
             _rawImage.texture = texture;
             _baseSize = new Vector2(texture.width, texture.height);
+            _mapAll.texture = texture;
 
             ResetView();
+            _scrollRect.normalizedPosition = new Vector2(0.5f, 0.5f);
             gameObject.SetActive(true);
         }
 
@@ -266,16 +285,112 @@ namespace WPZ0325.EasyImageViewer
         /// <summary>
         /// 将倍率/旋转/翻转组合应用到图片：
         /// 倍率通过宽高值 sizeDelta 实现（保证 ScrollView 的 Content 尺寸随图片变化），
-        /// localRotation 负责旋转，localScale 仅负责翻转镜像（不参与尺寸计算）
+        /// 旋转 90/270 度时交换宽高值使布局与视觉一致，localScale 仅负责翻转镜像（不参与尺寸计算）
         /// </summary>
         private void ApplyTransform()
         {
-            _rawImage.rectTransform.sizeDelta = new Vector2(_baseSize.x * _zoomRatio, _baseSize.y * _zoomRatio);
+            bool isRotated = _rotationZ == 90.0f || _rotationZ == 270.0f;
+            float baseWidth = isRotated ? _baseSize.y : _baseSize.x;
+            float baseHeight = isRotated ? _baseSize.x : _baseSize.y;
+
+            _rawImage.rectTransform.sizeDelta = new Vector2(baseWidth * _zoomRatio, baseHeight * _zoomRatio);
             _rawImage.rectTransform.localRotation = Quaternion.Euler(0.0f, 0.0f, _rotationZ);
             _rawImage.rectTransform.localScale = new Vector3(_flipX ? -1.0f : 1.0f, _flipY ? -1.0f : 1.0f, 1.0f);
 
             _slider.SetValueWithoutNotify(_zoomRatio);
             _scaleText.text = $"x{_zoomRatio:0.0}";
+
+            SyncMap();
+        }
+
+        #endregion
+
+        #region 小地图导航
+
+        /// <summary>
+        /// 同步小地图：整图显示跟随主图的旋转与翻转，并刷新可视区域指示框
+        /// </summary>
+        private void SyncMap()
+        {
+            if (_mapAll == null || _mapShow == null)
+            {
+                return;
+            }
+
+            _mapAll.rectTransform.localRotation = _rawImage.rectTransform.localRotation;
+            _mapAll.rectTransform.localScale = _rawImage.rectTransform.localScale;
+
+            UpdateMapShow();
+        }
+
+        /// <summary>
+        /// 滚动视图位置变化回调：刷新可视区域指示框
+        /// </summary>
+        /// <param name="normalizedPosition"></param>
+        private void OnScrollValueChanged(Vector2 normalizedPosition)
+        {
+            UpdateMapShow();
+        }
+
+        /// <summary>
+        /// 刷新可视区域指示框：将当前可视区域（ScrollView 视口）映射到小地图上
+        /// </summary>
+        private void UpdateMapShow()
+        {
+            if (_mapAll == null || _mapShow == null || _scrollRect == null)
+            {
+                return;
+            }
+
+            Vector2 imageSize = _rawImage.rectTransform.sizeDelta;
+            if (imageSize.x <= 0.0f || imageSize.y <= 0.0f)
+            {
+                return;
+            }
+
+            Vector2 mapSize = _mapAll.rectTransform.rect.size;
+            float mapScale = Mathf.Min(mapSize.x / imageSize.x, mapSize.y / imageSize.y);
+            Vector2 viewportSize = _scrollRect.viewport.rect.size;
+
+            _mapShow.rectTransform.sizeDelta = new Vector2(viewportSize.x * mapScale, viewportSize.y * mapScale);
+
+            Vector2 contentPosition = _scrollRect.content.anchoredPosition;
+            _mapShow.rectTransform.anchoredPosition = new Vector2(
+                -contentPosition.x * mapScale,
+                -contentPosition.y * mapScale
+            );
+        }
+
+        /// <summary>
+        /// 小地图导航：将地图上的位置换算为滚动目标并跳转主图（由小地图交互组件调用）
+        /// </summary>
+        /// <param name="mapPosition">以 Image map all 矩形中心为原点的坐标</param>
+        public void NavigateMapTo(Vector2 mapPosition)
+        {
+            if (_mapAll == null || _scrollRect == null)
+            {
+                return;
+            }
+
+            Vector2 imageSize = _rawImage.rectTransform.sizeDelta;
+            if (imageSize.x <= 0.0f || imageSize.y <= 0.0f)
+            {
+                return;
+            }
+
+            Vector2 mapSize = _mapAll.rectTransform.rect.size;
+            float mapScale = Mathf.Min(mapSize.x / imageSize.x, mapSize.y / imageSize.y);
+            Vector2 viewportSize = _scrollRect.viewport.rect.size;
+
+            float targetX = -mapPosition.x / mapScale;
+            float targetY = -mapPosition.y / mapScale;
+
+            float extentX = (imageSize.x - viewportSize.x) * 0.5f;
+            float extentY = (imageSize.y - viewportSize.y) * 0.5f;
+            float normalizedX = extentX > 0.0f ? Mathf.Clamp01(0.5f + targetX / (2.0f * extentX)) : 0.5f;
+            float normalizedY = extentY > 0.0f ? Mathf.Clamp01(0.5f + targetY / (2.0f * extentY)) : 0.5f;
+
+            _scrollRect.normalizedPosition = new Vector2(normalizedX, normalizedY);
         }
 
         #endregion

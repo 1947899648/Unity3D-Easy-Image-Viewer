@@ -58,6 +58,10 @@ namespace WPZ0325.EasyImageViewer
         #region 查看状态
 
         /// <summary>
+        /// 图片原始像素尺寸（打开图片时记录，倍率通过宽高值调整）
+        /// </summary>
+        private Vector2 _baseSize;
+        /// <summary>
         /// 当前放大倍率
         /// </summary>
         private float _zoomRatio = 1.0f;
@@ -175,7 +179,7 @@ namespace WPZ0325.EasyImageViewer
             }
 
             _rawImage.texture = texture;
-            _rawImage.rectTransform.sizeDelta = new Vector2(texture.width, texture.height);
+            _baseSize = new Vector2(texture.width, texture.height);
 
             ResetView();
             gameObject.SetActive(true);
@@ -260,15 +264,15 @@ namespace WPZ0325.EasyImageViewer
         }
 
         /// <summary>
-        /// 将倍率/旋转/翻转组合应用到图片：localRotation 负责旋转，localScale 负责倍率与翻转
+        /// 将倍率/旋转/翻转组合应用到图片：
+        /// 倍率通过宽高值 sizeDelta 实现（保证 ScrollView 的 Content 尺寸随图片变化），
+        /// localRotation 负责旋转，localScale 仅负责翻转镜像（不参与尺寸计算）
         /// </summary>
         private void ApplyTransform()
         {
-            float scaleX = _flipX ? -_zoomRatio : _zoomRatio;
-            float scaleY = _flipY ? -_zoomRatio : _zoomRatio;
-
+            _rawImage.rectTransform.sizeDelta = new Vector2(_baseSize.x * _zoomRatio, _baseSize.y * _zoomRatio);
             _rawImage.rectTransform.localRotation = Quaternion.Euler(0.0f, 0.0f, _rotationZ);
-            _rawImage.rectTransform.localScale = new Vector3(scaleX, scaleY, 1.0f);
+            _rawImage.rectTransform.localScale = new Vector3(_flipX ? -1.0f : 1.0f, _flipY ? -1.0f : 1.0f, 1.0f);
 
             _slider.SetValueWithoutNotify(_zoomRatio);
             _scaleText.text = $"x{_zoomRatio:0.0}";

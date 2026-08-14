@@ -305,7 +305,7 @@ namespace WPZ0325.EasyImageViewer
 
         #endregion
 
-        #region 小地图导航
+        #region 小地图可视化
 
         /// <summary>
         /// 同步小地图：整图显示跟随主图的旋转与翻转，并刷新可视区域指示框
@@ -333,7 +333,8 @@ namespace WPZ0325.EasyImageViewer
         }
 
         /// <summary>
-        /// 刷新可视区域指示框：将当前可视区域（ScrollView 视口）映射到小地图上
+        /// 刷新可视区域指示框：将当前可视区域（ScrollView 视口）映射到小地图上，
+        /// 小地图以归一化方式显示整张图片，白色指示框表示当前可视区域
         /// </summary>
         private void UpdateMapShow()
         {
@@ -359,38 +360,6 @@ namespace WPZ0325.EasyImageViewer
                 -contentPosition.x * mapScale,
                 -contentPosition.y * mapScale
             );
-        }
-
-        /// <summary>
-        /// 小地图导航：将地图上的位置换算为滚动目标并跳转主图（由小地图交互组件调用）
-        /// </summary>
-        /// <param name="mapPosition">以 Image map all 矩形中心为原点的坐标</param>
-        public void NavigateMapTo(Vector2 mapPosition)
-        {
-            if (_mapAll == null || _scrollRect == null)
-            {
-                return;
-            }
-
-            Vector2 imageSize = _rawImage.rectTransform.sizeDelta;
-            if (imageSize.x <= 0.0f || imageSize.y <= 0.0f)
-            {
-                return;
-            }
-
-            Vector2 mapSize = _mapAll.rectTransform.rect.size;
-            float mapScale = Mathf.Min(mapSize.x / imageSize.x, mapSize.y / imageSize.y);
-            Vector2 viewportSize = _scrollRect.viewport.rect.size;
-
-            float targetX = -mapPosition.x / mapScale;
-            float targetY = -mapPosition.y / mapScale;
-
-            float extentX = (imageSize.x - viewportSize.x) * 0.5f;
-            float extentY = (imageSize.y - viewportSize.y) * 0.5f;
-            float normalizedX = extentX > 0.0f ? Mathf.Clamp01(0.5f + targetX / (2.0f * extentX)) : 0.5f;
-            float normalizedY = extentY > 0.0f ? Mathf.Clamp01(0.5f + targetY / (2.0f * extentY)) : 0.5f;
-
-            _scrollRect.normalizedPosition = new Vector2(normalizedX, normalizedY);
         }
 
         #endregion

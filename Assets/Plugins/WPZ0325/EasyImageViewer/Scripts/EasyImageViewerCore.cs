@@ -119,6 +119,13 @@ namespace WPZ0325.EasyImageViewer
             _slider.minValue = _minZoom;
             _slider.maxValue = _maxZoom;
 
+            // Content 尺寸由代码按图片视觉包围盒控制，禁用自动适配
+            ContentSizeFitter contentFitter = _scrollRect.content.GetComponent<ContentSizeFitter>();
+            if (contentFitter != null)
+            {
+                contentFitter.enabled = false;
+            }
+
             BindEvents();
             ApplyTransform();
 
@@ -292,18 +299,23 @@ namespace WPZ0325.EasyImageViewer
 
         /// <summary>
         /// 将倍率/旋转/翻转组合应用到图片：
-        /// 倍率通过宽高值 sizeDelta 实现（保证 ScrollView 的 Content 尺寸随图片变化），
-        /// 旋转 90/270 度时交换宽高值使布局与视觉一致，localScale 仅负责翻转镜像（不参与尺寸计算）
+        /// 倍率通过宽高值 sizeDelta 实现，图片 sizeDelta 恒为原始比例（旋转不交换，避免布局变形），
+        /// 旋转由 localRotation 负责，Content 尺寸手动设置为旋转后的视觉包围盒保证滚动范围正确
         /// </summary>
         private void ApplyTransform()
         {
             bool isRotated = _rotationZ == 90.0f || _rotationZ == 270.0f;
-            float baseWidth = isRotated ? _baseSize.y : _baseSize.x;
-            float baseHeight = isRotated ? _baseSize.x : _baseSize.y;
+            float baseWidth = _baseSize.x * _zoomRatio;
+            float baseHeight = _baseSize.y * _zoomRatio;
 
-            _rawImage.rectTransform.sizeDelta = new Vector2(baseWidth * _zoomRatio, baseHeight * _zoomRatio);
+            _rawImage.rectTransform.sizeDelta = new Vector2(baseWidth, baseHeight);
             _rawImage.rectTransform.localRotation = Quaternion.Euler(0.0f, 0.0f, _rotationZ);
             _rawImage.rectTransform.localScale = new Vector3(_flipX ? -1.0f : 1.0f, _flipY ? -1.0f : 1.0f, 1.0f);
+
+            // Content 尺寸 = 旋转后的视觉包围盒（滚动范围与视觉一致）
+            float contentWidth = isRotated ? baseHeight : baseWidth;
+            float contentHeight = isRotated ? baseWidth : baseHeight;
+            _scrollRect.content.sizeDelta = new Vector2(contentWidth, contentHeight);
 
             _slider.SetValueWithoutNotify(_zoomRatio);
             _scaleText.text = $"x{_zoomRatio:0.0}";
@@ -317,7 +329,7 @@ namespace WPZ0325.EasyImageViewer
 
         /// <summary>
         /// 同步小地图：图片本体按图片尺寸等比适配到背景区域并跟随主图旋转翻转，
-        /// 可视区域指示框保持水平并刷新位置
+        /// 可视区域指示框抵消旋转与翻转保持水平并刷新位置
         /// </summary>
         private void SyncMap()
         {
@@ -331,7 +343,12 @@ namespace WPZ0325.EasyImageViewer
             {
                 RectTransform parentRect = _mapBody.rectTransform.parent as RectTransform;
                 Vector2 mapAreaSize = parentRect != null ? parentRect.rect.size : imageSize;
-                float bodyScale = Mathf.Min(mapAreaSize.x / imageSize.x, mapAreaSize.y / imageSize.y);
+
+                // 适配比例基于旋转后的视觉尺寸，本体尺寸用本地尺寸（旋转前）保证视觉一致
+                bool isRotated = _rotationZ == 90.0f || _rotationZ == 270.0f;
+                float visualWidth = isRotated ? imageSize.y : imageSize.x;
+                float visualHeight = isRotated ? imageSize.x : imageSize.y;
+                float bodyScale = Mathf.Min(mapAreaSize.x / visualWidth, mapAreaSize.y / visualHeight);
                 _mapBody.rectTransform.sizeDelta = new Vector2(imageSize.x * bodyScale, imageSize.y * bodyScale);
             }
 
@@ -353,7 +370,7 @@ namespace WPZ0325.EasyImageViewer
 
         /// <summary>
         /// 刷新可视区域指示框：以图片尺寸为基准，白框表示可视区域与图片的交集，
-        /// 图片小于视口的方向上白框贴齐图片边界
+        /// 图片小于视口的方向上白框贴齐图片边界；旋转时交集按视觉包围盒计算，并换算回图片本体布局坐标
         /// </summary>
         private void UpdateMapShow()
         {
@@ -371,13 +388,18 @@ namespace WPZ0325.EasyImageViewer
 
             float bodyScale = bodySize.x / imageSize.x;
             Vector2 viewportSize = _scrollRect.viewport.rect.size;
-
-            // 以视口中心为原点：图片矩形与视口矩形的交集即可视区域
             Vector2 contentPosition = _scrollRect.content.anchoredPosition;
-            float imageLeft = contentPosition.x - imageSize.x * 0.5f;
-            float imageRight = contentPosition.x + imageSize.x * 0.5f;
-            float imageBottom = contentPosition.y - imageSize.y * 0.5f;
-            float imageTop = contentPosition.y + imageSize.y * 0.5f;
+
+            // 旋转后的视觉包围盒尺寸（中心仍为图片中心）
+            bool isRotated = _rotationZ == 90.0f || _rotationZ == 270.0f;
+            float visualWidth = isRotated ? imageSize.y : imageSize.x;
+            float visualHeight = isRotated ? imageSize.x : imageSize.y;
+
+            // 以视口中心为原点：图片视觉包围盒与视口矩形的交集即可视区域
+            float imageLeft = contentPosition.x - visualWidth * 0.5f;
+            float imageRight = contentPosition.x + visualWidth * 0.5f;
+            float imageBottom = contentPosition.y - visualHeight * 0.5f;
+            float imageTop = contentPosition.y + visualHeight * 0.5f;
 
             float viewHalfWidth = viewportSize.x * 0.5f;
             float viewHalfHeight = viewportSize.y * 0.5f;
@@ -388,12 +410,37 @@ namespace WPZ0325.EasyImageViewer
             float visibleWidth = Mathf.Max(0.0f, visibleRight - visibleLeft);
             float visibleHeight = Mathf.Max(0.0f, visibleTop - visibleBottom);
 
-            _mapShow.rectTransform.sizeDelta = new Vector2(visibleWidth * bodyScale, visibleHeight * bodyScale);
+            // 白框在视觉坐标系中的尺寸与中心（相对图片中心）
+            float showVisualWidth = visibleWidth * bodyScale;
+            float showVisualHeight = visibleHeight * bodyScale;
+            float showVisualX = ((visibleLeft + visibleRight) * 0.5f - contentPosition.x) * bodyScale;
+            float showVisualY = ((visibleTop + visibleBottom) * 0.5f - contentPosition.y) * bodyScale;
 
-            // 白框中心 = 可视区域中心相对图片中心的偏移 × 映射比例
-            float centerOffsetX = (visibleLeft + visibleRight) * 0.5f - contentPosition.x;
-            float centerOffsetY = (visibleTop + visibleBottom) * 0.5f - contentPosition.y;
-            _mapShow.rectTransform.anchoredPosition = new Vector2(centerOffsetX * bodyScale, centerOffsetY * bodyScale);
+            // 翻转镜像因子：图片本体翻转后白框布局坐标需同步镜像
+            float flipFactorX = _flipX ? -1.0f : 1.0f;
+            float flipFactorY = _flipY ? -1.0f : 1.0f;
+
+            // 换算为图片本体布局坐标（先抵消旋转，再抵消翻转，白框视觉保持水平）
+            if (_rotationZ == 90.0f)
+            {
+                _mapShow.rectTransform.sizeDelta = new Vector2(showVisualHeight, showVisualWidth);
+                _mapShow.rectTransform.anchoredPosition = new Vector2(showVisualY * flipFactorX, -showVisualX * flipFactorY);
+            }
+            else if (_rotationZ == 270.0f)
+            {
+                _mapShow.rectTransform.sizeDelta = new Vector2(showVisualHeight, showVisualWidth);
+                _mapShow.rectTransform.anchoredPosition = new Vector2(-showVisualY * flipFactorX, showVisualX * flipFactorY);
+            }
+            else if (_rotationZ == 180.0f)
+            {
+                _mapShow.rectTransform.sizeDelta = new Vector2(showVisualWidth, showVisualHeight);
+                _mapShow.rectTransform.anchoredPosition = new Vector2(-showVisualX * flipFactorX, -showVisualY * flipFactorY);
+            }
+            else
+            {
+                _mapShow.rectTransform.sizeDelta = new Vector2(showVisualWidth, showVisualHeight);
+                _mapShow.rectTransform.anchoredPosition = new Vector2(showVisualX * flipFactorX, showVisualY * flipFactorY);
+            }
         }
 
         /// <summary>

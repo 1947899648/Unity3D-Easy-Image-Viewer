@@ -36,10 +36,10 @@ namespace WPZ0325.EasyImageViewer
         [Tooltip("关闭按钮")]
         [SerializeField] Button _buttonClose;
 
-        [Header("小地图导航（请手动拖拽）")]
-        [Tooltip("小地图整图显示组件（Image map all）")]
-        [SerializeField] RawImage _mapAll;
-        [Tooltip("小地图可视区域指示框（Image map show）")]
+        [Header("小地图可视化（请手动拖拽）")]
+        [Tooltip("小地图图片本体（Image map image body）")]
+        [SerializeField] Image _mapBody;
+        [Tooltip("小地图可视区域指示框（Image map image show region）")]
         [SerializeField] RawImage _mapShow;
         [Tooltip("查看器滚动视图")]
         [SerializeField] ScrollRect _scrollRect;
@@ -85,6 +85,10 @@ namespace WPZ0325.EasyImageViewer
         /// 是否垂直翻转
         /// </summary>
         private bool _flipY = false;
+        /// <summary>
+        /// 小地图图片本体当前显示的动态 Sprite（打开图片时创建）
+        /// </summary>
+        private Sprite _mapBodySprite = null;
 
         #endregion
 
@@ -127,6 +131,7 @@ namespace WPZ0325.EasyImageViewer
             {
                 _instance = null;
             }
+            DestroyMapBodySprite();
         }
 
         #endregion
@@ -148,7 +153,7 @@ namespace WPZ0325.EasyImageViewer
             if (_buttonFlipV == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _buttonFlipV（垂直翻转按钮）"); return false; }
             if (_buttonReset == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _buttonReset（恢复初始状态按钮）"); return false; }
             if (_buttonClose == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _buttonClose（关闭按钮）"); return false; }
-            if (_mapAll == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _mapAll（小地图整图显示组件）"); return false; }
+            if (_mapBody == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _mapBody（小地图图片本体）"); return false; }
             if (_mapShow == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _mapShow（小地图可视区域指示框）"); return false; }
             if (_scrollRect == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _scrollRect（查看器滚动视图）"); return false; }
             return true;
@@ -177,7 +182,7 @@ namespace WPZ0325.EasyImageViewer
         /// 打开查看器显示指定纹理：按纹理原始像素尺寸呈现，倍率恢复初始值
         /// </summary>
         /// <param name="texture"></param>
-        public void Open(Texture texture)
+        public void Open(Texture2D texture)
         {
             if (texture == null)
             {
@@ -189,15 +194,18 @@ namespace WPZ0325.EasyImageViewer
                 Debug.LogError("[EasyImageViewer] _rawImage 未绑定，无法打开查看器");
                 return;
             }
-            if (_mapAll == null)
+            if (_mapBody == null)
             {
-                Debug.LogError("[EasyImageViewer] _mapAll 未绑定，无法打开查看器");
+                Debug.LogError("[EasyImageViewer] _mapBody 未绑定，无法打开查看器");
                 return;
             }
 
             _rawImage.texture = texture;
             _baseSize = new Vector2(texture.width, texture.height);
-            _mapAll.texture = texture;
+
+            DestroyMapBodySprite();
+            _mapBodySprite = Sprite.Create(texture, new Rect(0.0f, 0.0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
+            _mapBody.sprite = _mapBodySprite;
 
             ResetView();
             _scrollRect.normalizedPosition = new Vector2(0.5f, 0.5f);
@@ -308,17 +316,28 @@ namespace WPZ0325.EasyImageViewer
         #region 小地图可视化
 
         /// <summary>
-        /// 同步小地图：整图显示跟随主图的旋转与翻转，并刷新可视区域指示框
+        /// 同步小地图：图片本体按图片尺寸等比适配到背景区域并跟随主图旋转翻转，
+        /// 可视区域指示框保持水平并刷新位置
         /// </summary>
         private void SyncMap()
         {
-            if (_mapAll == null || _mapShow == null)
+            if (_mapBody == null || _mapShow == null)
             {
                 return;
             }
 
-            _mapAll.rectTransform.localRotation = _rawImage.rectTransform.localRotation;
-            _mapAll.rectTransform.localScale = _rawImage.rectTransform.localScale;
+            Vector2 imageSize = _rawImage.rectTransform.sizeDelta;
+            if (imageSize.x > 0.0f && imageSize.y > 0.0f)
+            {
+                RectTransform parentRect = _mapBody.rectTransform.parent as RectTransform;
+                Vector2 mapAreaSize = parentRect != null ? parentRect.rect.size : imageSize;
+                float bodyScale = Mathf.Min(mapAreaSize.x / imageSize.x, mapAreaSize.y / imageSize.y);
+                _mapBody.rectTransform.sizeDelta = new Vector2(imageSize.x * bodyScale, imageSize.y * bodyScale);
+            }
+
+            _mapBody.rectTransform.localRotation = _rawImage.rectTransform.localRotation;
+            _mapBody.rectTransform.localScale = _rawImage.rectTransform.localScale;
+            _mapShow.rectTransform.localRotation = Quaternion.Euler(0.0f, 0.0f, -_rotationZ);
 
             UpdateMapShow();
         }
@@ -333,33 +352,68 @@ namespace WPZ0325.EasyImageViewer
         }
 
         /// <summary>
-        /// 刷新可视区域指示框：将当前可视区域（ScrollView 视口）映射到小地图上，
-        /// 小地图以归一化方式显示整张图片，白色指示框表示当前可视区域
+        /// 刷新可视区域指示框：以图片尺寸为基准，白框表示可视区域与图片的交集，
+        /// 图片小于视口的方向上白框贴齐图片边界
         /// </summary>
         private void UpdateMapShow()
         {
-            if (_mapAll == null || _mapShow == null || _scrollRect == null)
+            if (_mapBody == null || _mapShow == null || _scrollRect == null)
             {
                 return;
             }
 
             Vector2 imageSize = _rawImage.rectTransform.sizeDelta;
-            if (imageSize.x <= 0.0f || imageSize.y <= 0.0f)
+            Vector2 bodySize = _mapBody.rectTransform.sizeDelta;
+            if (imageSize.x <= 0.0f || imageSize.y <= 0.0f || bodySize.x <= 0.0f || bodySize.y <= 0.0f)
             {
                 return;
             }
 
-            Vector2 mapSize = _mapAll.rectTransform.rect.size;
-            float mapScale = Mathf.Min(mapSize.x / imageSize.x, mapSize.y / imageSize.y);
+            float bodyScale = bodySize.x / imageSize.x;
             Vector2 viewportSize = _scrollRect.viewport.rect.size;
 
-            _mapShow.rectTransform.sizeDelta = new Vector2(viewportSize.x * mapScale, viewportSize.y * mapScale);
-
+            // 以视口中心为原点：图片矩形与视口矩形的交集即可视区域
             Vector2 contentPosition = _scrollRect.content.anchoredPosition;
-            _mapShow.rectTransform.anchoredPosition = new Vector2(
-                -contentPosition.x * mapScale,
-                -contentPosition.y * mapScale
-            );
+            float imageLeft = contentPosition.x - imageSize.x * 0.5f;
+            float imageRight = contentPosition.x + imageSize.x * 0.5f;
+            float imageBottom = contentPosition.y - imageSize.y * 0.5f;
+            float imageTop = contentPosition.y + imageSize.y * 0.5f;
+
+            float viewHalfWidth = viewportSize.x * 0.5f;
+            float viewHalfHeight = viewportSize.y * 0.5f;
+            float visibleLeft = Mathf.Max(imageLeft, -viewHalfWidth);
+            float visibleRight = Mathf.Min(imageRight, viewHalfWidth);
+            float visibleBottom = Mathf.Max(imageBottom, -viewHalfHeight);
+            float visibleTop = Mathf.Min(imageTop, viewHalfHeight);
+            float visibleWidth = Mathf.Max(0.0f, visibleRight - visibleLeft);
+            float visibleHeight = Mathf.Max(0.0f, visibleTop - visibleBottom);
+
+            _mapShow.rectTransform.sizeDelta = new Vector2(visibleWidth * bodyScale, visibleHeight * bodyScale);
+
+            // 白框中心 = 可视区域中心相对图片中心的偏移 × 映射比例
+            float centerOffsetX = (visibleLeft + visibleRight) * 0.5f - contentPosition.x;
+            float centerOffsetY = (visibleTop + visibleBottom) * 0.5f - contentPosition.y;
+            _mapShow.rectTransform.anchoredPosition = new Vector2(centerOffsetX * bodyScale, centerOffsetY * bodyScale);
+        }
+
+        /// <summary>
+        /// 销毁小地图动态 Sprite：运行时用 Destroy，编辑器下用 DestroyImmediate
+        /// </summary>
+        private void DestroyMapBodySprite()
+        {
+            if (_mapBodySprite == null)
+            {
+                return;
+            }
+            if (Application.isPlaying)
+            {
+                Destroy(_mapBodySprite);
+            }
+            else
+            {
+                DestroyImmediate(_mapBodySprite);
+            }
+            _mapBodySprite = null;
         }
 
         #endregion

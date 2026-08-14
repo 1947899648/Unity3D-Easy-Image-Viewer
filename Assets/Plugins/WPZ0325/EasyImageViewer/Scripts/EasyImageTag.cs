@@ -16,7 +16,7 @@ namespace WPZ0325.EasyImageViewer
         /// <param name="eventData"></param>
         public void OnPointerClick(PointerEventData eventData)
         {
-            Texture texture = GetTexture();
+            Texture2D texture = GetTexture();
             if (texture == null)
             {
                 Debug.LogError($"[EasyImageViewer] {name} 上未找到可用图片纹理，请先挂载引用了纹理的 Image 或 RawImage 组件");
@@ -35,12 +35,12 @@ namespace WPZ0325.EasyImageViewer
         /// 获取所挂对象上 UI 组件引用的图片纹理：优先 RawImage.texture，其次 Image.sprite.texture
         /// </summary>
         /// <returns></returns>
-        private Texture GetTexture()
+        private Texture2D GetTexture()
         {
             RawImage rawImage = GetComponent<RawImage>();
             if (rawImage != null && rawImage.texture != null)
             {
-                return rawImage.texture;
+                return rawImage.texture as Texture2D;
             }
 
             Image image = GetComponent<Image>();

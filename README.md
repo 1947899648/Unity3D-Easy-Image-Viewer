@@ -1,7 +1,12 @@
 # Unity3D-Easy-Image-Viewer
 
-> 一种快速的、轻量的、简单的 UGUI 图片查看器插件  
-> A fast, lightweight, and simple UGUI image viewer plugin
+<p align="center">
+  <a href="README_EN.md"><b>English</b></a> | <a href="README.md"><b>中文</b></a>
+</p>
+
+---
+
+> 一种快速的、轻量的、简单的 UGUI 图片查看器插件
 
 ---
 
@@ -10,11 +15,11 @@
   <img src="overview_图片查看效果.png" alt="overview" width="45%" />
 </p>
 
-<p align="center"><sub>查看效果与三种类型图片 / Viewing Effect & Three Types of Images</sub></p>
+<p align="center"><sub>查看效果与三种类型图片</sub></p>
 
 ---
 
-## 功能特性 / Features
+## 功能特性
 
 - 点击任意带纹理的 UI 图片，一键呼出全屏查看器
 - 放大倍率调整（滑条控制，实时显示倍率）
@@ -27,7 +32,7 @@
 
 ---
 
-## 快速开始 / Quick Start
+## 快速开始
 
 ### Step 1 · 放置查看器
 
@@ -43,7 +48,7 @@
 
 ---
 
-## 组件说明 / Components
+## 组件说明
 
 | 组件 | 挂载位置 | 职责 |
 | --- | --- | --- |
@@ -51,7 +56,7 @@
 | `EasyImageViewerCore` | 查看器预制体根节点 | 查看器核心：显示、缩放、旋转、翻转、复位、关闭、小地图 |
 | `EasyImageViewerSetting` | ScriptableObject 资产 | 查看器参数配置 |
 
-### 参数配置 / Setting
+### 参数配置
 
 `EasyImageViewerSetting`（创建路径：`Assets/Create/WPZ0325/Create SO/EasyImageViewer/EasyImageViewerSetting`），可配置：
 

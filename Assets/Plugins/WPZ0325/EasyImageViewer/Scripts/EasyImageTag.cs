@@ -57,9 +57,9 @@ namespace WPZ0325.EasyImageViewer
         /// </summary>
         private float _pressStartTime = 0.0f;
         /// <summary>
-        /// 按下时的指针编号（触摸为 fingerId，鼠标为 -1）
+        /// 按下时的指针事件数据（position 由输入模块逐帧更新，与输入系统实现无关）
         /// </summary>
-        private int _pressPointerId = -1;
+        private PointerEventData _pressEventData = null;
         /// <summary>
         /// 按下时的指针屏幕位置
         /// </summary>
@@ -71,14 +71,13 @@ namespace WPZ0325.EasyImageViewer
             {
                 return;
             }
-            if (!_isPressing || _longPressTriggered)
+            if (!_isPressing || _longPressTriggered || _pressEventData == null)
             {
                 return;
             }
 
             // 长按期间指针移动超过像素阈值则触发失效
-            Vector2 currentPosition = GetPointerScreenPosition(_pressPointerId);
-            if (Vector2.Distance(currentPosition, _pressScreenPosition) > _longPressMoveThreshold)
+            if (Vector2.Distance(_pressEventData.position, _pressScreenPosition) > _longPressMoveThreshold)
             {
                 _isPressing = false;
                 return;
@@ -130,7 +129,7 @@ namespace WPZ0325.EasyImageViewer
             _isPressing = true;
             _longPressTriggered = false;
             _pressStartTime = Time.time;
-            _pressPointerId = eventData.pointerId;
+            _pressEventData = eventData;
             _pressScreenPosition = eventData.position;
         }
 
@@ -141,6 +140,7 @@ namespace WPZ0325.EasyImageViewer
         public void OnPointerUp(PointerEventData eventData)
         {
             _isPressing = false;
+            _pressEventData = null;
         }
 
         /// <summary>
@@ -150,28 +150,7 @@ namespace WPZ0325.EasyImageViewer
         public void OnBeginDrag(PointerEventData eventData)
         {
             _isPressing = false;
-        }
-
-        /// <summary>
-        /// 获取指定指针的当前屏幕位置：触摸按 fingerId 匹配，鼠标用 Input.mousePosition
-        /// </summary>
-        /// <param name="pointerId"></param>
-        /// <returns></returns>
-        private Vector2 GetPointerScreenPosition(int pointerId)
-        {
-            if (pointerId >= 0)
-            {
-                for (int i = 0; i < Input.touchCount; i++)
-                {
-                    Touch touch = Input.GetTouch(i);
-                    if (touch.fingerId == pointerId)
-                    {
-                        return touch.position;
-                    }
-                }
-                return Vector2.zero;
-            }
-            return Input.mousePosition;
+            _pressEventData = null;
         }
 
         /// <summary>

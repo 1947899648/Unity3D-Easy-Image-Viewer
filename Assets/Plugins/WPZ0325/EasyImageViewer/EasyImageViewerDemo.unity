@@ -249,7 +249,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Tall Image
+  m_text: 'Tall Image
+
+    <color=red>Click me</color>'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -378,6 +380,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f710abd85e5f834392dae3072b7708c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _triggerMode: 2
+  _doubleClickInterval: 0.3
+  _longPressSeconds: 0.5
 --- !u!114 &544568016
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1017,6 +1022,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f710abd85e5f834392dae3072b7708c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _triggerMode: 0
+  _doubleClickInterval: 0.3
+  _longPressSeconds: 0.5
 --- !u!1 &830000000
 GameObject:
   m_ObjectHideFlags: 0
@@ -1104,6 +1112,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1f710abd85e5f834392dae3072b7708c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _triggerMode: 1
+  _doubleClickInterval: 0.3
+  _longPressSeconds: 0.5
 --- !u!1 &963194225
 GameObject:
   m_ObjectHideFlags: 0
@@ -1215,7 +1226,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 140}
+  m_SizeDelta: {x: 100, y: 140}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &1494644658
 MonoBehaviour:
@@ -1237,7 +1248,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: balanced Image
+  m_text: 'balanced Image
+
+    <color=red>Double Click me</color>'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -1372,7 +1385,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: short Image
+  m_text: 'short Image
+
+    <color=red>Long Press me</color>'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

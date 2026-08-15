@@ -1473,6 +1473,7 @@ MonoBehaviour:
   _mapBody: {fileID: 4035994966785264626}
   _mapShow: {fileID: 4780293625534847349}
   _scrollRect: {fileID: 5034010710460353321}
+  _panelCanvasGroup: {fileID: 6293969965913537783}
 --- !u!1 &5034010709503388466
 GameObject:
   m_ObjectHideFlags: 0
@@ -1560,6 +1561,7 @@ GameObject:
   - component: {fileID: 5034010709551086031}
   - component: {fileID: 5034010709551086025}
   - component: {fileID: 5034010709551086024}
+  - component: {fileID: 6293969965913537783}
   m_Layer: 5
   m_Name: Panel
   m_TagString: Untagged
@@ -1630,6 +1632,18 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!225 &6293969965913537783
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5034010709551086030}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &5034010709661104553
 GameObject:
   m_ObjectHideFlags: 0

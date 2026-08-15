@@ -43,6 +43,8 @@ namespace WPZ0325.EasyImageViewer
         [SerializeField] RawImage _mapShow;
         [Tooltip("查看器滚动视图")]
         [SerializeField] ScrollRect _scrollRect;
+        [Tooltip("面板显隐控制（Panel 上的 Canvas Group）")]
+        [SerializeField] CanvasGroup _panelCanvasGroup;
 
         #endregion
 
@@ -129,7 +131,7 @@ namespace WPZ0325.EasyImageViewer
             BindEvents();
             ApplyTransform();
 
-            gameObject.SetActive(false);
+            SetPanelVisible(false);
         }
 
         private void OnDestroy()
@@ -162,6 +164,7 @@ namespace WPZ0325.EasyImageViewer
             if (_buttonClose == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _buttonClose（关闭按钮）"); return false; }
             if (_mapBody == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _mapBody（小地图图片本体）"); return false; }
             if (_mapShow == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _mapShow（小地图可视区域指示框）"); return false; }
+            if (_panelCanvasGroup == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _panelCanvasGroup（面板显隐控制）"); return false; }
             if (_scrollRect == null) { Debug.LogError("[EasyImageViewer] 请手动指定 _scrollRect（查看器滚动视图）"); return false; }
             return true;
         }
@@ -214,9 +217,8 @@ namespace WPZ0325.EasyImageViewer
             _mapBodySprite = Sprite.Create(texture, new Rect(0.0f, 0.0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
             _mapBody.sprite = _mapBodySprite;
 
-            // 先激活再操作：确保布局与滚动状态基于当前图片，
-            // content 位置直接置零居中（锚点中心对齐，与 ScrollRect 缓存 bounds 无关）
-            gameObject.SetActive(true);
+            // 显示面板并重置视图：content 位置直接置零居中（锚点中心对齐，与 ScrollRect 缓存 bounds 无关）
+            SetPanelVisible(true);
             _scrollRect.content.anchoredPosition = Vector2.zero;
             ResetView();
         }
@@ -286,7 +288,22 @@ namespace WPZ0325.EasyImageViewer
         /// </summary>
         private void Close()
         {
-            gameObject.SetActive(false);
+            SetPanelVisible(false);
+        }
+
+        /// <summary>
+        /// 面板显隐控制：通过 Canvas Group 的透明度与交互开关实现，面板保持激活状态
+        /// </summary>
+        /// <param name="visible"></param>
+        private void SetPanelVisible(bool visible)
+        {
+            if (_panelCanvasGroup == null)
+            {
+                return;
+            }
+            _panelCanvasGroup.alpha = visible ? 1.0f : 0.0f;
+            _panelCanvasGroup.interactable = visible;
+            _panelCanvasGroup.blocksRaycasts = visible;
         }
 
         /// <summary>
